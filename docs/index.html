@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf9f5">
+  <meta name="description" content="Rejoignez une manche du concours de gâteaux de l’équipe Q560 et choisissez votre gâteau préféré pour chaque critère.">
+  <title>Concours de gâteaux · Équipe Q560</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./config.js"></script>
+  <script defer src="./data.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="wrap nav" aria-label="Navigation principale">
+      <a class="brand" href="./index.html" aria-label="Accueil du concours, équipe Q560">
+        <span class="icon brand-icon" data-icon="cake"></span>
+        <span>Concours de gâteaux<small>ÉQUIPE Q560</small></span>
+      </a>
+      <a class="button outline nav-admin" href="?animation"><span class="icon" data-icon="sliders"></span>Pôle animation</a>
+    </nav>
+  </header>
+  <main id="app" class="wrap" tabindex="-1">
+    <noscript>Activez JavaScript pour rejoindre une manche ou ouvrir l’espace animation.</noscript>
+  </main>
+  <footer class="wrap footer">
+    <span><strong>Équipe Q560</strong> <span class="footer-dot">·</span> Concours de gâteaux</span>
+    <span class="footer-credit"><span class="icon" data-icon="heart"></span> Pôle animation</span>
+  </footer>
+  <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+</body>
+</html>
