@@ -29,10 +29,14 @@ Si l’ouverture directe du fichier bloque le stockage du navigateur, servez le 
 - Chaque bulletin contient un choix de gâteau par critère. Les critères sont l’aspect visuel, la texture, le goût et les toppings. Le même gâteau peut être choisi pour plusieurs critères.
 - Une session anonyme de navigateur peut déposer un bulletin par manche. Les participants ne saisissent ni adresse e-mail ni nom. Effacer les données du navigateur ou changer d’appareil permet d’obtenir une autre session.
 - Les organisateurs voient le nombre de bulletins pendant le vote. À la clôture, le classement additionne les voix des quatre critères, affiche le détail par critère et signale les ex æquo. Les bulletins et leurs identifiants techniques restent dans la base.
-- La clôture est définitive. L’ouverture et le classement apparaissent automatiquement en quelques secondes sur la vue participants tant qu’elle reste ouverte.
+- La clôture est définitive. Après la fermeture du vote, le dépouillement affiche le compte à rebours, le classement par critère, les scores totaux puis le gagnant. Les écrans se calent sur l’heure de clôture enregistrée par Supabase. Un écran ouvert en cours de dépouillement rejoint l’étape en cours.
 - L’accès participant se fait avec le code de la manche. Toute personne qui reçoit le code ou le lien peut participer pendant l’ouverture.
 
 Le client Web `@supabase/supabase-js` 2.119.2 et ses licences sont inclus dans `docs/vendor`.
+
+### Mise à jour d’une base déjà installée
+
+Pour activer le décompte commun, exécutez de nouveau [`supabase/schema.sql`](supabase/schema.sql) dans **SQL Editor**. Le script ajoute l’heure de clôture et met à jour les fonctions utilisées par le site. Les manches et bulletins existants sont conservés. Une manche clôturée avant la mise à jour affiche directement son classement.
 
 ## Visuel
 

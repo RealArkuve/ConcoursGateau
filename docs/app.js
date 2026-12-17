@@ -23,7 +23,7 @@
   let reading = false;
   let revision = 0;
   let current;
-  let celebratedRound;
+  let revealTimer;
 
   const escape = value => String(value).replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -31,6 +31,7 @@
   const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
   const icon = (name, extra = "") => `<span class="icon ${extra}" aria-hidden="true">${svg(name)}</span>`;
   const utensils = ["whisk", "pan", "chef", "oven"];
+  const revealTiming = { sync: 4500, countdown: 3000, criterion: 1600, totals: 3600 };
   const failure = '<p class="error" role="alert" data-error hidden></p>';
   const demoNote = contest.demo ? '<p class="demo-note">Mode démo · les manches et les votes restent dans ce navigateur.</p>' : "";
   const ballots = n => `${n} ${n === 1 ? "bulletin" : "bulletins"}`;
@@ -193,34 +194,127 @@
   }
 
   function results(round) {
+    if (!round.total) return `<section class="panel space" aria-labelledby="result-title">
+      <h2 id="result-title">Aucun bulletin enregistré</h2>
+    </section>`;
+
     const scores = round.cakes.map((name, i) => {
       const points = round.scores[i];
       return { name, points, sum: points.reduce((sum, score) => sum + score, 0) };
     });
-    scores.sort((a, b) => b.sum - a.sum);
-    const leaders = scores.filter(score => score.sum === scores[0].sum);
-    const title = !round.total ? "Aucun bulletin enregistré" : leaders.length > 1 ? "Première place ex æquo" : "Le gâteau gagnant";
-    const celebrate = round.total > 0 && celebratedRound !== round.code;
-    if (celebrate) celebratedRound = round.code;
-    let position = 0;
+    const best = Math.max(...scores.map(score => score.sum));
+    const leaders = scores.filter(score => score.sum === best);
+    const title = leaders.length > 1 ? "Première place ex æquo" : "Le gâteau gagnant";
+
     return `<section class="panel space results-panel" aria-labelledby="result-title">
-      ${celebrate ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) =>
-        `<i style="--left:${4 + (i * 17) % 93}%;--drift:${(i * 13) % 59 - 29}px;--delay:${(i * 31) % 310}ms"></i>`).join("")}</div>` : ""}
-      <div class="panel-heading">${icon("trophy", "tile")}<div>
-        <h2 id="result-title">${title}</h2>
-        <p>${round.total ? leaders.map(item => escape(item.name)).join(" · ") + " • " : ""}${ballots(round.total)} au total</p>
-      </div></div>
-      ${round.total ? `<p class="hint">Le classement additionne les voix des quatre critères.</p>
-      <ol class="rankings">${scores.map((item, index) => {
-        if (index === 0 || item.sum !== scores[index - 1].sum) position = index + 1;
-        const share = 100 * item.sum / (round.total * criteria.length);
-        return `<li class="rank ${position === 1 ? "lead" : ""}"><span aria-label="Place ${position}">${position}</span>
-          <strong>${escape(item.name)}</strong><span class="overall-votes">${voices(item.sum)}</span>
-          <div class="bar" aria-hidden="true"><span style="width:${share}%"></span></div>
-          <dl class="criterion-results">${criteria.map((criterion, i) =>
-            `<div><dt>${criterion}</dt><dd>${voices(item.points[i])}</dd></div>`).join("")}</dl></li>`;
-      }).join("")}</ol>` : ""}
+      <h2 id="result-title">Dépouillement</h2>
+      <div class="result-countdown" id="result-countdown" role="status" hidden>
+        <p data-countdown-label>Les résultats vont commencer…</p>
+        <strong data-countdown-number hidden></strong>
+      </div>
+      <div class="winner-reveal" id="winner-reveal" hidden>
+        <div class="confetti" aria-hidden="true" hidden>${Array.from({ length: 24 }, (_, i) =>
+          `<i style="--left:${4 + (i * 17) % 93}%;--drift:${(i * 13) % 59 - 29}px;--delay:${(i * 31) % 310}ms"></i>`).join("")}</div>
+        <div class="panel-heading">${icon("trophy", "tile")}<div>
+          <h3>${title}</h3>
+          <p><strong>${leaders.map(item => escape(item.name)).join(" · ")}</strong> · ${voices(best)}</p>
+        </div></div>
+      </div>
+      <div class="space" id="criterion-reveal" hidden>
+        <h3>Classement par critère</h3>
+        <div class="criterion-reveals">${criteria.map((criterion, i) => {
+          const ranked = [...scores].sort((a, b) => b.points[i] - a.points[i]);
+          const bestPoints = ranked[0].points[i];
+          const favourites = ranked.filter(item => item.points[i] === bestPoints);
+          let rank = 0;
+          return `<article class="criterion-result" data-criterion-result hidden>
+            <h4>${criterion}</h4>
+            <p><strong>${favourites.map(item => escape(item.name)).join(" · ")}</strong> · ${voices(bestPoints)}</p>
+            <details><summary>Voir le classement</summary>
+              <ol>${ranked.map((item, index) => {
+                if (!index || item.points[i] !== ranked[index - 1].points[i]) rank = index + 1;
+                return `<li value="${rank}">${escape(item.name)} · ${voices(item.points[i])}</li>`;
+              }).join("")}</ol>
+            </details>
+          </article>`;
+        }).join("")}</div>
+      </div>
+      <div class="space" id="total-reveal" hidden>
+        <h3>Scores totaux</h3>
+        <p class="hint">${ballots(round.total)}. Chaque score additionne les voix des quatre critères.</p>
+        <ul class="rankings totals-list">${scores.map(item => {
+          const share = 100 * item.sum / (round.total * criteria.length);
+          return `<li class="rank" data-score="${item.sum}"><span class="rank-position" hidden></span><strong>${escape(item.name)}</strong>
+            <span class="overall-votes">${voices(item.sum)}</span>
+            <div class="bar" aria-hidden="true"><span style="width:${share}%"></span></div></li>`;
+        }).join("")}</ul>
+      </div>
     </section>`;
+  }
+
+  function revealResults(round, justClosed) {
+    const countdown = app.querySelector("#result-countdown");
+    const label = countdown.querySelector("[data-countdown-label]");
+    const number = countdown.querySelector("[data-countdown-number]");
+    const criterionSection = app.querySelector("#criterion-reveal");
+    const cards = [...criterionSection.querySelectorAll("[data-criterion-result]")];
+    const totals = app.querySelector("#total-reveal");
+    const winner = app.querySelector("#winner-reveal");
+    const liveMessage = app.querySelector("#reveal-announcement");
+    const starts = Number.isFinite(round.closedAt)
+      ? round.closedAt + revealTiming.sync
+      : justClosed && round.closedAt === undefined ? contest.now() : -Infinity;
+    const totalsAt = revealTiming.countdown + cards.length * revealTiming.criterion;
+    const winnerAt = totalsAt + revealTiming.totals;
+    let furthest = -Infinity;
+
+    function tick() {
+      // Recalibrating the server clock must never rewind a visible stage.
+      furthest = Math.max(furthest, contest.now() - starts);
+      countdown.hidden = furthest >= revealTiming.countdown;
+      if (!countdown.hidden && furthest >= 0) {
+        const remaining = String(Math.ceil((revealTiming.countdown - furthest) / 1000));
+        if (number.textContent !== remaining) {
+          label.textContent = "Résultats dans";
+          number.hidden = false;
+          number.textContent = remaining;
+        }
+      }
+      const visibleCards = Math.floor((furthest - revealTiming.countdown) / revealTiming.criterion) + 1;
+      if (visibleCards > 0) criterionSection.hidden = false;
+      cards.forEach((card, i) => {
+        if (i < visibleCards && card.hidden) {
+          card.hidden = false;
+          liveMessage.textContent = `${card.querySelector("h4").textContent}. ${card.querySelector("p").textContent}`;
+        }
+      });
+      if (furthest >= totalsAt && totals.hidden) {
+        totals.hidden = false;
+        liveMessage.textContent = "Scores totaux disponibles.";
+      }
+      if (furthest >= winnerAt) {
+        const list = totals.querySelector(".totals-list");
+        const sorted = [...list.children].sort((a, b) => Number(b.dataset.score) - Number(a.dataset.score));
+        let rank = 0;
+        sorted.forEach((item, index) => {
+          if (!index || item.dataset.score !== sorted[index - 1].dataset.score) rank = index + 1;
+          const position = item.querySelector(".rank-position");
+          position.textContent = rank;
+          position.setAttribute("aria-label", `Place ${rank}`);
+          position.hidden = false;
+          item.classList.toggle("lead", rank === 1);
+        });
+        list.append(...sorted);
+        list.classList.add("is-ranked");
+        winner.hidden = false;
+        if (furthest - winnerAt < 1200) winner.querySelector(".confetti").hidden = false;
+        liveMessage.textContent = winner.querySelector(".panel-heading").textContent.trim();
+        return;
+      }
+      revealTimer = setTimeout(tick, 100);
+    }
+
+    tick();
   }
 
   function votePanel(round) {
@@ -267,7 +361,8 @@
       <ol class="session-list">${round.cakes.map(name => `<li>${escape(name)}</li>`).join("")}</ol></section>`}`;
   }
 
-  function showRound(round) {
+  function showRound(round, justClosed = false) {
+    clearTimeout(revealTimer);
     const share = new URL(roundUrl(round.code), location.href).href;
     app.innerHTML = `<div class="inner">
       <a class="back" href="${managing ? "?animation" : "./index.html"}">${managing ? "Retour au Pôle animation" : "Retour à l’accueil"}</a>
@@ -277,10 +372,13 @@
         <p>Manche ${escape(round.code)} · Équipe Q560</p>
       </section>
       ${demoNote}
+      ${round.status === "closed" ? results(round) : ""}
       ${managing ? controlPanel(round, share) : ""}
-      ${round.status === "closed" ? results(round) : managing ? "" : votePanel(round)}
+      ${round.status !== "closed" && !managing ? votePanel(round) : ""}
+      <p class="sr-only" id="reveal-announcement" role="status"></p>
       <p class="error" role="alert" id="sync-error" hidden></p>
     </div>`;
+    if (round.status === "closed" && round.total) revealResults(round, justClosed);
     const voteForm = app.querySelector("#vote-form");
     voteForm?.addEventListener("submit", action(voteForm.querySelector("button"), voteForm.querySelector("[data-error]"), async () => {
       const choices = criteria.map((_, index) => Number(voteForm.elements[`criterion-${index}`].value));
@@ -298,8 +396,8 @@
       const updated = await contest.get(code, true);
       if (updated) {
         current = updated;
-        showRound(updated);
-        focusMain(next === "open" ? "Votes ouverts." : "Résultats disponibles.");
+        showRound(updated, next === "closed");
+        focusMain(next === "open" ? "Votes ouverts." : updated.total ? "Dépouillement en cours." : "Aucun bulletin enregistré.");
       }
     }));
     app.querySelector("#copy")?.addEventListener("click", async () => {
@@ -334,7 +432,7 @@
         app.querySelector("#tally").textContent = `${ballots(round.total)} ${round.total === 1 ? "enregistré" : "enregistrés"}`;
       } else {
         const hadFocus = app.contains(document.activeElement);
-        showRound(round);
+        showRound(round, previous.status !== "closed" && round.status === "closed");
         const message = round.status !== previous.status ? stateLabels[round.status] : "Manche actualisée.";
         if (hadFocus) focusMain(message);
         else announcement.textContent = message;

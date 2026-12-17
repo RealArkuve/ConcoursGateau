@@ -13,6 +13,7 @@ create table if not exists concoursq560.rounds (
   status text not null default 'draft' check (status in ('draft','open','closed')),
   created_at timestamptz not null default now()
 );
+alter table concoursq560.rounds add column if not exists closed_at timestamptz;
 create table if not exists concoursq560.ballots (
   round_code text not null references concoursq560.rounds(code) on delete cascade,
   voter_id uuid not null,
@@ -85,7 +86,9 @@ begin
     'title', r.title, 'status', r.status, 'code', r.code,
     'cakes', case when r.status <> 'draft' or p_manage then to_jsonb(r.cakes) else '[]'::jsonb end,
     'voted', exists (select 1 from concoursq560.ballots where round_code = r.code and voter_id = auth.uid()),
-    'total', total, 'scores', scores
+    'total', total, 'scores', scores,
+    'closedAt', extract(epoch from r.closed_at) * 1000,
+    'serverNow', extract(epoch from statement_timestamp()) * 1000
   );
 end;
 $fn$;
@@ -136,7 +139,12 @@ begin
   if not public.ccq560_is_admin() then
     raise exception 'Accès animation requis.' using errcode = '42501';
   end if;
-  update concoursq560.rounds set status = p_next
+  if p_next = 'closed' then
+    -- Take the same lock as the update before starting the shared countdown.
+    perform 1 from concoursq560.rounds where code = p_code and status = 'open' for no key update;
+  end if;
+  update concoursq560.rounds
+  set status = p_next, closed_at = case when p_next = 'closed' then clock_timestamp() end
   where code = p_code and (
     (status = 'draft' and p_next = 'open') or (status = 'open' and p_next = 'closed')
   );

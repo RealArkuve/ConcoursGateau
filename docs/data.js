@@ -20,6 +20,7 @@ const contest = (() => {
   };
   let clientPromise;
   let voterPromise;
+  let serverOffset;
 
   function localIdentity() {
     const existing = localStorage.getItem(voterKey);
@@ -53,7 +54,7 @@ const contest = (() => {
       title, status, code, cakes,
       voted: Object.hasOwn(votes, localIdentity()),
       total: admin || status === "closed" ? ballots.length : null,
-      scores,
+      scores, closedAt: round.closedAt ?? null,
     };
   }
 
@@ -101,6 +102,9 @@ const contest = (() => {
 
   return {
     demo,
+    now() {
+      return serverOffset === undefined ? Date.now() : performance.now() + serverOffset;
+    },
     async admin() {
       return demo || await rpc("ccq560_is_admin");
     },
@@ -125,8 +129,16 @@ const contest = (() => {
       return Object.values(localRounds()).reverse().map(round => localView(round, true));
     },
     async get(code, admin = false) {
-      if (!demo) return rpc("ccq560_round", { p_code: code, p_manage: admin });
-      return localView(localRounds()[code], admin);
+      if (demo) return localView(localRounds()[code], admin);
+      const db = await client();
+      const sent = performance.now();
+      const round = unwrap(await db.rpc("ccq560_round", { p_code: code, p_manage: admin }));
+      if (!round) return null;
+      const { serverNow, ...view } = round;
+      if (Number.isFinite(serverNow)) {
+        serverOffset = serverNow - (sent + performance.now()) / 2;
+      }
+      return view;
     },
     async create(title, cakes) {
       if (!demo) return rpc("ccq560_create", { p_title: title, p_cakes: cakes });
@@ -147,6 +159,7 @@ const contest = (() => {
           throw new Error("La manche a déjà changé d’état.");
         }
         round.status = next;
+        if (next === "closed") round.closedAt = Date.now();
       });
     },
     async vote(code, choices) {
