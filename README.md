@@ -36,6 +36,4 @@ Le client Web `@supabase/supabase-js` 2.119.2 et ses licences sont inclus dans `
 
 ## Visuel
 
-Le visuel d’accueil `docs/assets/gateau.jpg` a été créé avec ImageGen intégré.
-
-> Website hero background artwork, landscape 3:2. Editorial flash food photograph of one towering slice of pink-frosted vanilla layer cake with thick raspberry filling and fresh raspberries on top, on a blush ceramic plate, a few crumbs and berries. Entire slice visible, centered in the right 60% of frame. Left 30% is entirely empty deep plum seamless studio backdrop. Rich purple same-color tabletop and background (#281340), directional lilac light and scattered tiny pale pink and orange party confetti around cake. Modern pâtisserie magazine, vibrant, realistic, high end product photography, playful. No lettering, no people, no forks, no logos.
+Le visuel d’accueil `docs/assets/cuisine-retro.jpg` a été créé avec ImageGen. Il montre un gâteau aux fraises sur un présentoir vert, dans une cuisine française des années 1960 avec un carrelage émaillé et un torchon vichy.

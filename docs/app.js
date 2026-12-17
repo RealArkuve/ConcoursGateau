@@ -71,6 +71,7 @@
           <h1 id="title">À vos parts,<br><em>prêts, votez !</em></h1>
           <p>Goûtez les gâteaux en lice et choisissez votre préféré pour chaque critère. Le classement s’affiche à la fin de la manche.</p>
         </div>
+        <div class="hero-photo" aria-hidden="true"></div>
       </section>
       <div class="home-grid">
         <section class="panel join" aria-labelledby="join-title">
