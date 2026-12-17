@@ -8,7 +8,10 @@
   const stateLabels = { draft: "En attente", open: "Votes ouverts", closed: "Résultats" };
   const paths = {
     cake: '<path d="M4 15h16v5H4zM4 15c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2M6 15v-4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4M12 9V6m0-3c1.2 1.3 1.3 2.2 0 3-1.2-.6-1.2-1.8 0-3ZM2 20h20"/>',
-    sliders: '<path d="M4 7h7m4 0h5M4 17h5m4 0h7"/><circle cx="13" cy="7" r="2"/><circle cx="11" cy="17" r="2"/>',
+    whisk: '<path d="m9 15-5 5a1.4 1.4 0 0 1-2-2l5-5m1 1c-2-2-1-5 1-7 3-3 8-5 10-3s0 7-3 10c-2 2-5 3-7 1Zm0 0c0-2 1-4 3-6s5-5 7-5m-10 11c2 0 4-1 6-3s4-5 4-8"/>',
+    pan: '<path d="M5 10h14l-2 7a2 2 0 0 1-2 1.5H9A2 2 0 0 1 7 17l-2-7Zm-2-2h18v2H3zm6 5 .6 3M12 13v3m3-3-.6 3"/>',
+    chef: '<path d="M6 17v-4a3.7 3.7 0 0 1 .8-7.3 5.4 5.4 0 0 1 10.4 0A3.7 3.7 0 0 1 18 13v4M6 17h12v3H6zm4-3v-2m4 2v-2"/>',
+    oven: '<rect x="3" y="3" width="18" height="17" rx="2"/><path d="M3 8h18M6 20v1m12-1v1M6.5 5.5h.2m3 0h.2m3 0h.2M9 10.5h6"/><rect class="oven-window" x="6" y="12.5" width="12" height="4.5" rx="1"/><path class="oven-heat" d="M8.5 15.4h7"/>',
     sparkle: '<path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/>',
     ticket: '<path d="M3 7h18v3a2 2 0 1 0 0 4v3H3v-3a2 2 0 1 0 0-4V7Zm12 0v2m0 3v1m0 2v2"/>',
     heart: '<path d="M20.8 9a4.4 4.4 0 0 0-8.8 0 4.4 4.4 0 0 0-8.8 0c0 4.5 8.8 9.7 8.8 9.7s8.8-5.2 8.8-9.7Z"/>',
@@ -20,12 +23,14 @@
   let reading = false;
   let revision = 0;
   let current;
+  let celebratedRound;
 
   const escape = value => String(value).replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
   const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
   const icon = (name, extra = "") => `<span class="icon ${extra}" aria-hidden="true">${svg(name)}</span>`;
+  const utensils = ["whisk", "pan", "chef", "oven"];
   const failure = '<p class="error" role="alert" data-error hidden></p>';
   const demoNote = contest.demo ? '<p class="demo-note">Mode démo · les manches et les votes restent dans ce navigateur.</p>' : "";
   const ballots = n => `${n} ${n === 1 ? "bulletin" : "bulletins"}`;
@@ -70,20 +75,21 @@
           <span class="hero-label">${icon("sparkle")} Le concours de l’équipe Q560</span>
           <h1 id="title">À vos parts,<br><em>prêts, votez !</em></h1>
           <p>Goûtez les gâteaux en lice et choisissez votre préféré pour chaque critère. Le classement s’affiche à la fin de la manche.</p>
+          <div class="kitchen-stamps" aria-hidden="true">${utensils.map(name => icon(name)).join("")}</div>
         </div>
         <div class="hero-photo" aria-hidden="true"></div>
       </section>
       <div class="home-grid">
         <section class="panel join" aria-labelledby="join-title">
           <div class="panel-heading">
-            ${icon("ticket", "tile")}
+            ${icon("pan", "tile")}
             <div><h2 id="join-title">Rejoindre une manche</h2><p>Entrez le code donné par le Pôle animation.</p></div>
           </div>
           <form id="join-form">
             <label for="join-code">Code de la manche</label>
             <div class="join-row">
               <input id="join-code" name="code" required maxlength="6" pattern="[A-Za-z2-9]{6}" placeholder="ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(validCode.test(code) ? code : "")}">
-              <button class="button primary">Rejoindre</button>
+              <button class="button primary">${icon("oven", "join-oven")}Rejoindre</button>
             </div>
             ${failure}
           </form>
@@ -194,8 +200,12 @@
     scores.sort((a, b) => b.sum - a.sum);
     const leaders = scores.filter(score => score.sum === scores[0].sum);
     const title = !round.total ? "Aucun bulletin enregistré" : leaders.length > 1 ? "Première place ex æquo" : "Le gâteau gagnant";
+    const celebrate = round.total > 0 && celebratedRound !== round.code;
+    if (celebrate) celebratedRound = round.code;
     let position = 0;
-    return `<section class="panel space" aria-labelledby="result-title">
+    return `<section class="panel space results-panel" aria-labelledby="result-title">
+      ${celebrate ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) =>
+        `<i style="--left:${4 + (i * 17) % 93}%;--drift:${(i * 13) % 59 - 29}px;--delay:${(i * 31) % 310}ms"></i>`).join("")}</div>` : ""}
       <div class="panel-heading">${icon("trophy", "tile")}<div>
         <h2 id="result-title">${title}</h2>
         <p>${round.total ? leaders.map(item => escape(item.name)).join(" · ") + " • " : ""}${ballots(round.total)} au total</p>
@@ -342,7 +352,14 @@
       element.innerHTML = svg(element.dataset.icon);
     });
     if (!managing && !code) return home();
-    app.innerHTML = '<div class="inner"><p role="status">Chargement…</p></div>';
+    app.innerHTML = `<div class="inner"><div class="panel oven-loader heating" role="status">
+      <div class="oven-illustration" aria-hidden="true">
+        <div class="heat-lines"><i></i><i></i><i></i></div>
+        ${icon("oven")}
+      </div>
+      <p>Le four préchauffe…</p>
+      <p class="hint">Chargement de la page</p>
+    </div></div>`;
     try {
       if (managing && !await contest.admin()) return login();
       if (!code) return await dashboard();
